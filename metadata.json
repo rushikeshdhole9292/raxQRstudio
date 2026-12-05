@@ -1,0 +1,6 @@
+{
+  "name": "RaxQR Studio — Dynamic QR & NFC Card Platform",
+  "description": "Enterprise NFC and Dynamic QR Card Management SaaS with bulk generation, relational analytics, customer assignment, custom templates, and 4x4 / 4x6 print exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

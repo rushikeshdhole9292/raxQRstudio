@@ -1,0 +1,817 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdminEmail() {
+      return isVerifiedEmail() && (
+        request.auth.token.email.lower() == 'rushikeshdhole334@gmail.com' ||
+        request.auth.token.email.lower() == 'onetapflow1@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        isBootstrapAdminEmail() ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true
+        )
+      );
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedEmail() && (
+        isBootstrapAdminEmail() ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin'
+        )
+      );
+    }
+
+    function isDocAdmin(data) {
+      return isAdmin() && (
+        isBootstrapAdminEmail() ||
+        ('adminEmails' in data && data.adminEmails is list && data.adminEmails.size() <= 15 && request.auth.token.email.lower() in data.adminEmails)
+      );
+    }
+
+    function isOwnerUid(uid) {
+      return isVerifiedEmail() && request.auth.uid == uid;
+    }
+
+    function isValidAdminList(arr) {
+      return arr is list && arr.size() >= 1 && arr.size() <= 15 && arr[0] is string;
+    }
+
+    function isValidDestinations(arr) {
+      return arr is list && arr.size() <= 30 && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isValidMenuItems(arr) {
+      return arr is list && arr.size() <= 250 && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // Entity Validation Blueprints
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role in ['super_admin', 'admin', 'editor']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'isActive', 'invitedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'isActive', 'invitedByUid', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.role in ['super_admin', 'admin', 'editor']
+        && data.isActive is bool
+        && isValidId(data.invitedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'platform_name', 'serial_prefix', 'default_qr_status', 'default_qr_format',
+          'qr_error_correction', 'adminEmails', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'platform_name', 'logo_url', 'admin_email', 'contact_phone', 'contact_address',
+          'timezone', 'default_language', 'serial_prefix', 'default_qr_status',
+          'default_qr_format', 'qr_error_correction', 'default_qr_size',
+          'default_template_id', 'print_margin_inches', 'export_dpi',
+          'scan_tracking_enabled', 'unique_visitor_tracking_enabled',
+          'analytics_retention_days', 'adminEmails', 'updatedAt'
+        ])
+        && data.platform_name is string && data.platform_name.size() >= 1 && data.platform_name.size() <= 120
+        && (!('logo_url' in data) || (data.logo_url is string && data.logo_url.size() <= 450000))
+        && (!('admin_email' in data) || (data.admin_email is string && data.admin_email.size() <= 200))
+        && (!('contact_phone' in data) || (data.contact_phone is string && data.contact_phone.size() <= 60))
+        && (!('contact_address' in data) || (data.contact_address is string && data.contact_address.size() <= 300))
+        && (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 80))
+        && (!('default_language' in data) || (data.default_language is string && data.default_language.size() <= 16))
+        && data.serial_prefix is string && data.serial_prefix.size() >= 1 && data.serial_prefix.size() <= 12 && data.serial_prefix.matches('^[A-Z0-9]+$')
+        && data.default_qr_status in ['active', 'inactive', 'draft', 'assigned', 'unassigned', 'archived']
+        && data.default_qr_format in ['4x4', '4x6', '4.72x4.72']
+        && data.qr_error_correction in ['L', 'M', 'Q', 'H']
+        && (!('default_qr_size' in data) || data.default_qr_size is number)
+        && (!('default_template_id' in data) || data.default_template_id == null || data.default_template_id is number)
+        && (!('print_margin_inches' in data) || data.print_margin_inches is number)
+        && (!('export_dpi' in data) || data.export_dpi is number)
+        && (!('scan_tracking_enabled' in data) || data.scan_tracking_enabled is bool)
+        && (!('unique_visitor_tracking_enabled' in data) || data.unique_visitor_tracking_enabled is bool)
+        && (!('analytics_retention_days' in data) || data.analytics_retention_days is number)
+        && isValidAdminList(data.adminEmails)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['id', 'name', 'plan_tier', 'price_inr', 'print_format', 'config', 'adminEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'plan_tier', 'price_inr', 'print_format',
+          'background_image_url', 'config', 'is_default', 'is_system', 'adminEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is number
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && data.plan_tier in ['basic', 'premium', 'customize']
+        && data.price_inr is number
+        && data.print_format in ['4x4', '4x6', '4.72x4.72']
+        && (!('background_image_url' in data) || (data.background_image_url is string && data.background_image_url.size() <= 450000))
+        && data.config is map
+        && (!('is_default' in data) || data.is_default is number)
+        && (!('is_system' in data) || data.is_system is number)
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCard(data) {
+      return data.keys().hasAll([
+          'id', 'card_uuid', 'serial_id', 'plan_tier', 'business_name', 'card_title',
+          'print_format', 'status', 'verification_status', 'is_deleted',
+          'destinations', 'adminEmails', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'card_uuid', 'serial_id', 'batch_id', 'template_id', 'customer_id',
+          'hospitality_business_id', 'plan_tier', 'business_name', 'card_title',
+          'card_description', 'headline', 'subheadline', 'landing_title',
+          'landing_description', 'google_review_url', 'website_url', 'phone',
+          'whatsapp', 'email', 'address', 'logo_url', 'cover_image_url',
+          'upi_id', 'pay_phone', 'bank_account_number', 'bank_ifsc_code',
+          'upi_payee_name', 'upi_amount', 'upi_note',
+          'custom_card_artwork_url', 'custom_card_config', 'custom_design_notes',
+          'print_format', 'serial_id_color', 'nfc_enabled', 'nfc_tag_uid',
+          'status', 'verification_status', 'is_deleted', 'deleted_at',
+          'ownerEmail', 'ownerName', 'ownerBusinessName', 'destinations',
+          'adminEmails', 'createdAt', 'updatedAt'
+        ])
+        && data.id is number
+        && isValidId(data.card_uuid)
+        && isValidId(data.serial_id)
+        && (!('batch_id' in data) || data.batch_id == null || data.batch_id is number)
+        && (!('template_id' in data) || data.template_id == null || data.template_id is number)
+        && (!('customer_id' in data) || data.customer_id == null || data.customer_id is number)
+        && (!('hospitality_business_id' in data) || data.hospitality_business_id == null || data.hospitality_business_id is number)
+        && data.plan_tier in ['basic', 'premium', 'customize']
+        && data.business_name is string && data.business_name.size() >= 1 && data.business_name.size() <= 180
+        && data.card_title is string && data.card_title.size() >= 1 && data.card_title.size() <= 180
+        && (!('card_description' in data) || (data.card_description is string && data.card_description.size() <= 800))
+        && (!('headline' in data) || (data.headline is string && data.headline.size() <= 240))
+        && (!('subheadline' in data) || (data.subheadline is string && data.subheadline.size() <= 360))
+        && (!('landing_title' in data) || (data.landing_title is string && data.landing_title.size() <= 240))
+        && (!('landing_description' in data) || (data.landing_description is string && data.landing_description.size() <= 2000))
+        && (!('google_review_url' in data) || (data.google_review_url is string && data.google_review_url.size() <= 1000))
+        && (!('website_url' in data) || (data.website_url is string && data.website_url.size() <= 1000))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('logo_url' in data) || (data.logo_url is string && data.logo_url.size() <= 450000))
+        && (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 450000))
+        && (!('upi_id' in data) || (data.upi_id is string && data.upi_id.size() <= 120))
+        && (!('pay_phone' in data) || (data.pay_phone is string && data.pay_phone.size() <= 32))
+        && (!('bank_account_number' in data) || (data.bank_account_number is string && data.bank_account_number.size() <= 40))
+        && (!('bank_ifsc_code' in data) || (data.bank_ifsc_code is string && data.bank_ifsc_code.size() <= 20))
+        && (!('upi_payee_name' in data) || (data.upi_payee_name is string && data.upi_payee_name.size() <= 120))
+        && (!('upi_amount' in data) || (data.upi_amount is string && data.upi_amount.size() <= 20))
+        && (!('upi_note' in data) || (data.upi_note is string && data.upi_note.size() <= 120))
+        && (!('custom_card_artwork_url' in data) || (data.custom_card_artwork_url is string && data.custom_card_artwork_url.size() <= 450000))
+        && (!('custom_card_config' in data) || data.custom_card_config is map)
+        && (!('custom_design_notes' in data) || (data.custom_design_notes is string && data.custom_design_notes.size() <= 1000))
+        && data.print_format in ['4x4', '4x6', '4.72x4.72']
+        && (!('serial_id_color' in data) || (data.serial_id_color is string && data.serial_id_color.size() <= 32))
+        && (!('nfc_enabled' in data) || data.nfc_enabled is number)
+        && (!('nfc_tag_uid' in data) || (data.nfc_tag_uid is string && data.nfc_tag_uid.size() <= 128))
+        && data.status in ['active', 'inactive', 'draft', 'assigned', 'unassigned', 'archived']
+        && data.verification_status in ['unverified', 'pending', 'verified']
+        && data.is_deleted is number
+        && (!('deleted_at' in data) || data.deleted_at == null || (data.deleted_at is string && data.deleted_at.size() <= 60))
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 200))
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 120))
+        && (!('ownerBusinessName' in data) || (data.ownerBusinessName is string && data.ownerBusinessName.size() <= 180))
+        && isValidDestinations(data.destinations)
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicCard(data) {
+      return data.keys().hasAll([
+          'card_doc_id', 'id', 'serial_id', 'plan_tier', 'business_name', 'card_title',
+          'nfc_enabled', 'status', 'is_deleted', 'destinations', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'card_doc_id', 'id', 'serial_id', 'plan_tier', 'hospitality_business_id',
+          'hospitality_slug', 'hospitality_name', 'hospitality_category',
+          'hospitality_menu_title', 'hospitality_opening_hours', 'business_name',
+          'card_title', 'headline', 'subheadline', 'landing_title',
+          'landing_description', 'google_review_url', 'website_url', 'phone',
+          'whatsapp', 'email', 'address', 'logo_url', 'cover_image_url',
+          'upi_id', 'pay_phone', 'bank_account_number', 'bank_ifsc_code',
+          'upi_payee_name', 'upi_amount', 'upi_note',
+          'nfc_enabled', 'status', 'is_deleted', 'destinations',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.card_doc_id)
+        && data.id is number
+        && isValidId(data.serial_id)
+        && data.plan_tier in ['basic', 'premium', 'customize']
+        && (!('hospitality_business_id' in data) || data.hospitality_business_id == null || data.hospitality_business_id is number)
+        && (!('hospitality_slug' in data) || (data.hospitality_slug is string && data.hospitality_slug.size() <= 140))
+        && (!('hospitality_name' in data) || (data.hospitality_name is string && data.hospitality_name.size() <= 180))
+        && (!('hospitality_category' in data) || (data.hospitality_category is string && data.hospitality_category.size() <= 40))
+        && (!('hospitality_menu_title' in data) || (data.hospitality_menu_title is string && data.hospitality_menu_title.size() <= 200))
+        && (!('hospitality_opening_hours' in data) || (data.hospitality_opening_hours is string && data.hospitality_opening_hours.size() <= 160))
+        && data.business_name is string && data.business_name.size() >= 1 && data.business_name.size() <= 180
+        && data.card_title is string && data.card_title.size() >= 1 && data.card_title.size() <= 180
+        && (!('headline' in data) || (data.headline is string && data.headline.size() <= 240))
+        && (!('subheadline' in data) || (data.subheadline is string && data.subheadline.size() <= 360))
+        && (!('landing_title' in data) || (data.landing_title is string && data.landing_title.size() <= 240))
+        && (!('landing_description' in data) || (data.landing_description is string && data.landing_description.size() <= 2000))
+        && (!('google_review_url' in data) || (data.google_review_url is string && data.google_review_url.size() <= 1000))
+        && (!('website_url' in data) || (data.website_url is string && data.website_url.size() <= 1000))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('logo_url' in data) || (data.logo_url is string && data.logo_url.size() <= 450000))
+        && (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 450000))
+        && (!('upi_id' in data) || (data.upi_id is string && data.upi_id.size() <= 120))
+        && (!('pay_phone' in data) || (data.pay_phone is string && data.pay_phone.size() <= 32))
+        && (!('bank_account_number' in data) || (data.bank_account_number is string && data.bank_account_number.size() <= 40))
+        && (!('bank_ifsc_code' in data) || (data.bank_ifsc_code is string && data.bank_ifsc_code.size() <= 20))
+        && (!('upi_payee_name' in data) || (data.upi_payee_name is string && data.upi_payee_name.size() <= 120))
+        && (!('upi_amount' in data) || (data.upi_amount is string && data.upi_amount.size() <= 20))
+        && (!('upi_note' in data) || (data.upi_note is string && data.upi_note.size() <= 120))
+        && data.nfc_enabled is number
+        && data.status in ['active', 'inactive', 'draft', 'assigned', 'unassigned', 'archived']
+        && data.is_deleted is number
+        && isValidDestinations(data.destinations)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBatch(data) {
+      return data.keys().hasAll([
+          'id', 'batch_name', 'business_name', 'prefix', 'quantity',
+          'plan_tier', 'print_format', 'adminEmails', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'batch_name', 'batch_title', 'business_name', 'prefix', 'quantity',
+          'template_id', 'plan_tier', 'print_format', 'nfc_enabled',
+          'created_by_email', 'adminEmails', 'createdAt'
+        ])
+        && data.id is number
+        && data.batch_name is string && data.batch_name.size() >= 1 && data.batch_name.size() <= 180
+        && (!('batch_title' in data) || (data.batch_title is string && data.batch_title.size() <= 180))
+        && data.business_name is string && data.business_name.size() >= 1 && data.business_name.size() <= 180
+        && data.prefix is string && data.prefix.size() >= 1 && data.prefix.size() <= 12 && data.prefix.matches('^[A-Z0-9]+$')
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 2000
+        && (!('template_id' in data) || data.template_id == null || data.template_id is number)
+        && data.plan_tier in ['basic', 'premium', 'customize']
+        && data.print_format in ['4x4', '4x6', '4.72x4.72']
+        && (!('nfc_enabled' in data) || data.nfc_enabled is number)
+        && (!('created_by_email' in data) || (data.created_by_email is string && data.created_by_email.size() <= 200))
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['id', 'name', 'adminEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'email', 'phone', 'company', 'notes', 'adminEmails', 'createdAt', 'updatedAt'])
+        && data.id is number
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('company' in data) || (data.company is string && data.company.size() <= 180))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll([
+          'id', 'qr_card_id', 'customer_id', 'serial_id', 'verification_status',
+          'activation_status', 'adminEmails', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'qr_card_id', 'customer_id', 'serial_id', 'business_name',
+          'customer_name', 'customer_email', 'customer_phone', 'assigned_at',
+          'unassigned_at', 'verification_status', 'activation_status', 'notes',
+          'adminEmails', 'createdAt'
+        ])
+        && data.id is number
+        && data.qr_card_id is number
+        && data.customer_id is number
+        && isValidId(data.serial_id)
+        && (!('business_name' in data) || (data.business_name is string && data.business_name.size() <= 180))
+        && (!('customer_name' in data) || (data.customer_name is string && data.customer_name.size() <= 160))
+        && (!('customer_email' in data) || (data.customer_email is string && data.customer_email.size() <= 200))
+        && (!('customer_phone' in data) || (data.customer_phone is string && data.customer_phone.size() <= 60))
+        && (!('assigned_at' in data) || (data.assigned_at is string && data.assigned_at.size() <= 60))
+        && (!('unassigned_at' in data) || data.unassigned_at == null || (data.unassigned_at is string && data.unassigned_at.size() <= 60))
+        && data.verification_status in ['unverified', 'pending', 'verified']
+        && data.activation_status in ['active', 'inactive']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'action_type', 'entity_type', 'adminEmails', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'admin_email', 'admin_name', 'qr_card_id', 'action_type',
+          'entity_type', 'entity_id', 'details', 'adminEmails', 'createdAt'
+        ])
+        && data.id is number
+        && (!('admin_email' in data) || (data.admin_email is string && data.admin_email.size() <= 200))
+        && (!('admin_name' in data) || (data.admin_name is string && data.admin_name.size() <= 120))
+        && (!('qr_card_id' in data) || data.qr_card_id == null || data.qr_card_id is number)
+        && data.action_type is string && data.action_type.size() >= 1 && data.action_type.size() <= 80
+        && data.entity_type is string && data.entity_type.size() >= 1 && data.entity_type.size() <= 80
+        && (!('entity_id' in data) || (data.entity_id is string && data.entity_id.size() <= 128))
+        && (!('details' in data) || data.details is map)
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidScanEvent(data) {
+      return data.keys().hasAll([
+          'qr_card_id', 'serial_id', 'business_name', 'scan_source', 'device_type',
+          'os', 'browser', 'visitor_hash', 'is_unique_visitor', 'scanned_at', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'qr_card_id', 'serial_id', 'business_name', 'scan_source', 'device_type',
+          'os', 'browser', 'referrer', 'visitor_hash', 'is_unique_visitor',
+          'scanned_at', 'createdAt'
+        ])
+        && data.qr_card_id is number
+        && isValidId(data.serial_id)
+        && data.business_name is string && data.business_name.size() >= 1 && data.business_name.size() <= 180
+        && data.scan_source in ['qr', 'nfc']
+        && data.device_type is string && data.device_type.size() <= 40
+        && data.os is string && data.os.size() <= 40
+        && data.browser is string && data.browser.size() <= 40
+        && (!('referrer' in data) || (data.referrer is string && data.referrer.size() <= 240))
+        && isValidId(data.visitor_hash)
+        && data.is_unique_visitor in [0, 1]
+        && data.scanned_at is string && data.scanned_at.size() <= 60
+        && data.createdAt == request.time;
+    }
+
+    function isValidClickEvent(data) {
+      return data.keys().hasAll([
+          'qr_card_id', 'serial_id', 'platform_name', 'destination_label',
+          'device_type', 'visitor_hash', 'clicked_at', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'qr_card_id', 'serial_id', 'destination_id', 'platform_name',
+          'destination_label', 'device_type', 'visitor_hash', 'clicked_at', 'createdAt'
+        ])
+        && data.qr_card_id is number
+        && isValidId(data.serial_id)
+        && (!('destination_id' in data) || data.destination_id == null || data.destination_id is number)
+        && data.platform_name is string && data.platform_name.size() >= 1 && data.platform_name.size() <= 80
+        && data.destination_label is string && data.destination_label.size() >= 1 && data.destination_label.size() <= 160
+        && data.device_type is string && data.device_type.size() <= 40
+        && isValidId(data.visitor_hash)
+        && data.clicked_at is string && data.clicked_at.size() <= 60
+        && data.createdAt == request.time;
+    }
+
+    function isValidHospitalityBusiness(data) {
+      return data.keys().hasAll(['id', 'slug', 'name', 'category', 'is_active', 'menu_items', 'adminEmails', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'slug', 'name', 'category', 'tagline', 'description',
+          'cuisine_or_specialty', 'address', 'city', 'phone', 'email',
+          'website_url', 'google_review_url', 'instagram_url', 'opening_hours',
+          'logo_url', 'cover_image_url', 'menu_title', 'menu_subtitle',
+          'menu_pdf_url', 'is_active', 'menu_items', 'adminEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is number
+        && isValidId(data.slug)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.category in ['restobar', 'restaurant', 'hotel', 'bar', 'lodge']
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 240))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('cuisine_or_specialty' in data) || (data.cuisine_or_specialty is string && data.cuisine_or_specialty.size() <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('website_url' in data) || (data.website_url is string && data.website_url.size() <= 1000))
+        && (!('google_review_url' in data) || (data.google_review_url is string && data.google_review_url.size() <= 1000))
+        && (!('instagram_url' in data) || (data.instagram_url is string && data.instagram_url.size() <= 1000))
+        && (!('opening_hours' in data) || (data.opening_hours is string && data.opening_hours.size() <= 160))
+        && (!('logo_url' in data) || (data.logo_url is string && data.logo_url.size() <= 450000))
+        && (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 450000))
+        && (!('menu_title' in data) || (data.menu_title is string && data.menu_title.size() <= 200))
+        && (!('menu_subtitle' in data) || (data.menu_subtitle is string && data.menu_subtitle.size() <= 360))
+        && (!('menu_pdf_url' in data) || (data.menu_pdf_url is string && data.menu_pdf_url.size() <= 1000))
+        && data.is_active in [0, 1]
+        && isValidMenuItems(data.menu_items)
+        && isValidAdminList(data.adminEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicMenu(data) {
+      return data.keys().hasAll(['business_doc_id', 'id', 'slug', 'name', 'category', 'is_active', 'menu_items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'business_doc_id', 'id', 'slug', 'name', 'category', 'tagline', 'description',
+          'cuisine_or_specialty', 'address', 'city', 'phone', 'email',
+          'website_url', 'google_review_url', 'instagram_url', 'opening_hours',
+          'logo_url', 'cover_image_url', 'menu_title', 'menu_subtitle',
+          'menu_pdf_url', 'is_active', 'linked_card', 'menu_items',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.business_doc_id)
+        && data.id is number
+        && isValidId(data.slug)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.category in ['restobar', 'restaurant', 'hotel', 'bar', 'lodge']
+        && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 240))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('cuisine_or_specialty' in data) || (data.cuisine_or_specialty is string && data.cuisine_or_specialty.size() <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('website_url' in data) || (data.website_url is string && data.website_url.size() <= 1000))
+        && (!('google_review_url' in data) || (data.google_review_url is string && data.google_review_url.size() <= 1000))
+        && (!('instagram_url' in data) || (data.instagram_url is string && data.instagram_url.size() <= 1000))
+        && (!('opening_hours' in data) || (data.opening_hours is string && data.opening_hours.size() <= 160))
+        && (!('logo_url' in data) || (data.logo_url is string && data.logo_url.size() <= 450000))
+        && (!('cover_image_url' in data) || (data.cover_image_url is string && data.cover_image_url.size() <= 450000))
+        && (!('menu_title' in data) || (data.menu_title is string && data.menu_title.size() <= 200))
+        && (!('menu_subtitle' in data) || (data.menu_subtitle is string && data.menu_subtitle.size() <= 360))
+        && (!('menu_pdf_url' in data) || (data.menu_pdf_url is string && data.menu_pdf_url.size() <= 1000))
+        && data.is_active in [0, 1]
+        && (!('linked_card' in data) || data.linked_card == null || data.linked_card is map)
+        && isValidMenuItems(data.menu_items)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicCardStats(data) {
+      return data.keys().hasAll([
+          'card_doc_id', 'id', 'serial_id', 'total_scans', 'qr_scans_count',
+          'nfc_taps_count', 'unique_scans', 'total_clicks', 'daily_counts',
+          'platform_clicks', 'recent_scans', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'card_doc_id', 'id', 'serial_id', 'total_scans', 'qr_scans_count',
+          'nfc_taps_count', 'unique_scans', 'total_clicks', 'last_scan_at',
+          'daily_counts', 'platform_clicks', 'recent_scans', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.card_doc_id)
+        && data.id is number
+        && isValidId(data.serial_id)
+        && data.total_scans is number && data.total_scans >= 0
+        && data.qr_scans_count is number && data.qr_scans_count >= 0
+        && data.nfc_taps_count is number && data.nfc_taps_count >= 0
+        && data.unique_scans is number && data.unique_scans >= 0
+        && data.total_clicks is number && data.total_clicks >= 0
+        && (!('last_scan_at' in data) || (data.last_scan_at is string && data.last_scan_at.size() <= 60))
+        && data.daily_counts is map && data.daily_counts.size() <= 60
+        && data.platform_clicks is map && data.platform_clicks.size() <= 30
+        && data.recent_scans is list && data.recent_scans.size() <= 25 && (data.recent_scans.size() == 0 || data.recent_scans[0] is map)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicReviewHistory(data) {
+      return data.keys().hasAll(['serial_id', 'recent_reviews', 'fingerprints', 'total_issued', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['serial_id', 'recent_reviews', 'fingerprints', 'total_issued', 'createdAt', 'updatedAt'])
+        && isValidId(data.serial_id)
+        && data.recent_reviews is list && data.recent_reviews.size() <= 60
+        && (data.recent_reviews.size() == 0 || (data.recent_reviews[0] is string && data.recent_reviews[0].size() <= 400))
+        && data.fingerprints is list && data.fingerprints.size() <= 600
+        && (data.fingerprints.size() == 0 || (data.fingerprints[0] is string && data.fingerprints[0].size() <= 64))
+        && data.total_issued is number && data.total_issued >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Admins & Invites
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwnerUid(uid) || isAdmin());
+      allow list: if isAdmin() || (isVerifiedEmail() && existing().uid == request.auth.uid);
+      allow create: if isValidId(uid) && isOwnerUid(uid) && isValidAdmin(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapAdminEmail() && incoming().role == 'super_admin') ||
+          (exists(/databases/$(database)/documents/admin_invites/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/admin_invites/$(request.auth.token.email)).data.isActive == true
+            && incoming().role == get(/databases/$(database)/documents/admin_invites/$(request.auth.token.email)).data.role)
+        );
+      allow update: if isValidId(uid) && isValidAdmin(incoming()) && isSuperAdmin()
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().email != 'rushikeshdhole334@gmail.com'
+        && existing().email != 'onetapflow1@gmail.com';
+      allow delete: if isValidId(uid) && isSuperAdmin() && uid != request.auth.uid
+        && existing().email != 'rushikeshdhole334@gmail.com'
+        && existing().email != 'onetapflow1@gmail.com';
+    }
+
+    match /admin_invites/{emailKey} {
+      allow get: if isVerifiedEmail() && (emailKey == request.auth.token.email || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSuperAdmin() && isValidAdminInvite(incoming())
+        && emailKey == incoming().email
+        && incoming().invitedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSuperAdmin() && isValidAdminInvite(incoming())
+        && emailKey == incoming().email
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isSuperAdmin();
+    }
+
+    // 2. Platform Settings
+    match /platform_settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(settingId) && isAdmin() && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 3. Templates (Package Presets)
+    match /templates/{templateId} {
+      allow get: if isValidId(templateId) && isVerifiedEmail();
+      allow list: if isVerifiedEmail() && (isDocAdmin(existing()) || existing().is_system == 1);
+      allow create: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin() && isValidTemplate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // 4. Master Cards (Admin + Assigned Business Owner)
+    match /cards/{cardId} {
+      allow get: if isValidId(cardId) && (
+        isAdmin() ||
+        (isVerifiedEmail() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower())
+      );
+      allow list: if isDocAdmin(existing()) || (
+        isVerifiedEmail() && 'ownerEmail' in existing() && existing().ownerEmail is string && existing().ownerEmail.lower() == request.auth.token.email.lower()
+      );
+      allow create: if isValidId(cardId) && isAdmin() && isValidCard(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(cardId) && isValidCard(incoming())
+        && (!('id' in existing()) || !(existing().id is number) || incoming().id == existing().id)
+        && (!('card_uuid' in existing()) || !isValidId(existing().card_uuid) || incoming().card_uuid == existing().card_uuid)
+        && (!('serial_id' in existing()) || !isValidId(existing().serial_id) || incoming().serial_id == existing().serial_id)
+        && (!('createdAt' in existing()) || !(existing().createdAt is timestamp) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isVerifiedEmail()
+            && 'ownerEmail' in existing()
+            && existing().ownerEmail is string
+            && existing().ownerEmail.lower() == request.auth.token.email.lower()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'headline', 'subheadline', 'landing_title', 'google_review_url',
+              'landing_description', 'website_url', 'phone', 'whatsapp',
+              'email', 'address', 'logo_url', 'cover_image_url',
+              'upi_id', 'pay_phone', 'bank_account_number', 'bank_ifsc_code',
+              'upi_payee_name', 'upi_amount', 'upi_note',
+              'destinations', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    // 5. Public Card Projections (QR & NFC Scans without private owner PII)
+    match /public_cards/{serialId} {
+      allow get: if isValidId(serialId);
+      allow list: if false;
+      allow create: if isValidId(serialId) && isAdmin() && isValidPublicCard(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/cards/$(incoming().card_doc_id));
+      allow update: if isSignedIn() && isValidId(serialId) && isValidPublicCard(incoming())
+        && (!('card_doc_id' in existing()) || !isValidId(existing().card_doc_id) || incoming().card_doc_id == existing().card_doc_id)
+        && (!('id' in existing()) || !(existing().id is number) || incoming().id == existing().id)
+        && (!('serial_id' in existing()) || !isValidId(existing().serial_id) || incoming().serial_id == existing().serial_id)
+        && (!('createdAt' in existing()) || !(existing().createdAt is timestamp) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isVerifiedEmail()
+            && exists(/databases/$(database)/documents/cards/$(existing().card_doc_id))
+            && get(/databases/$(database)/documents/cards/$(existing().card_doc_id)).data.ownerEmail is string
+            && get(/databases/$(database)/documents/cards/$(existing().card_doc_id)).data.ownerEmail.lower() == request.auth.token.email.lower()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'headline', 'subheadline', 'landing_title', 'google_review_url',
+              'landing_description', 'website_url', 'phone', 'whatsapp',
+              'email', 'address', 'logo_url', 'cover_image_url',
+              'upi_id', 'pay_phone', 'bank_account_number', 'bank_ifsc_code',
+              'upi_payee_name', 'upi_amount', 'upi_note',
+              'destinations', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(serialId) && isAdmin();
+    }
+
+    // 5b. Public Card Aggregate Stats (Zero-PII counters readable by owner/public, monotonically incremented on scans/clicks)
+    match /public_card_stats/{serialId} {
+      allow get: if isValidId(serialId);
+      allow list: if false;
+      allow create: if isValidId(serialId) && isAdmin() && isValidPublicCardStats(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/cards/$(incoming().card_doc_id));
+      allow update: if isValidId(serialId) && isValidPublicCardStats(incoming())
+        && incoming().card_doc_id == existing().card_doc_id
+        && incoming().id == existing().id
+        && incoming().serial_id == existing().serial_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            exists(/databases/$(database)/documents/public_cards/$(serialId))
+            && incoming().total_scans >= existing().total_scans
+            && incoming().total_scans <= existing().total_scans + 1
+            && incoming().qr_scans_count >= existing().qr_scans_count
+            && incoming().qr_scans_count <= existing().qr_scans_count + 1
+            && incoming().nfc_taps_count >= existing().nfc_taps_count
+            && incoming().nfc_taps_count <= existing().nfc_taps_count + 1
+            && incoming().unique_scans >= existing().unique_scans
+            && incoming().unique_scans <= existing().unique_scans + 1
+            && incoming().total_clicks >= existing().total_clicks
+            && incoming().total_clicks <= existing().total_clicks + 1
+          )
+        );
+      allow delete: if isValidId(serialId) && isAdmin();
+    }
+
+    // 6. Bulk Batches (Admin Only)
+    match /batches/{batchId} {
+      allow get: if isValidId(batchId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(batchId) && isAdmin() && isValidBatch(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(batchId) && isAdmin();
+    }
+
+    // 7. Customers (Admin Only PII)
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isAdmin() && isValidCustomer(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // 8. Card Assignments (Admin Only)
+    match /card_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(assignmentId) && isAdmin() && isValidAssignment(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(assignmentId) && isAdmin() && isValidAssignment(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+
+    // 9. Activity Logs (Admin Immutable Audit)
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 10. Scan Events (Public Append-Only, Admin Read)
+    match /public_scan_events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidScanEvent(incoming())
+        && exists(/databases/$(database)/documents/public_cards/$(incoming().serial_id));
+      allow update, delete: if false;
+    }
+
+    // 11. Click Events (Public Append-Only, Admin Read)
+    match /public_click_events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidClickEvent(incoming())
+        && exists(/databases/$(database)/documents/public_cards/$(incoming().serial_id));
+      allow update, delete: if false;
+    }
+
+    // 12. Hospitality Businesses (Hotels & RestoBars - Admin Only)
+    match /hospitality_businesses/{businessId} {
+      allow get: if isValidId(businessId) && isAdmin();
+      allow list: if isDocAdmin(existing());
+      allow create: if isValidId(businessId) && isAdmin() && isValidHospitalityBusiness(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(businessId) && isAdmin() && isValidHospitalityBusiness(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(businessId) && isAdmin();
+    }
+
+    // 13. Public Virtual Menus (Keyed by slug)
+    match /public_menus/{slug} {
+      allow get: if isValidId(slug);
+      allow list: if false;
+      allow create: if isValidId(slug) && isAdmin() && isValidPublicMenu(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/hospitality_businesses/$(incoming().business_doc_id));
+      allow update: if isValidId(slug) && isAdmin() && isValidPublicMenu(incoming())
+        && incoming().business_doc_id == existing().business_doc_id
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(slug) && isAdmin();
+    }
+
+    // 14. Public Issued Review History (Cross-customer non-repeat tracker keyed by serialId)
+    match /public_review_history/{serialId} {
+      allow get: if isValidId(serialId);
+      allow list: if false;
+      allow create: if isValidId(serialId) && isValidPublicReviewHistory(incoming())
+        && exists(/databases/$(database)/documents/public_cards/$(serialId))
+        && incoming().serial_id == serialId
+        && incoming().total_issued <= 15
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serialId) && isValidPublicReviewHistory(incoming())
+        && exists(/databases/$(database)/documents/public_cards/$(serialId))
+        && incoming().serial_id == existing().serial_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().total_issued >= existing().total_issued
+        && incoming().total_issued <= existing().total_issued + 15;
+      allow delete: if isValidId(serialId) && isAdmin();
+    }
+  }
+}

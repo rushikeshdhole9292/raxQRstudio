@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authenticated platform administrator profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Invited Google email allowed to claim admin console access",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor"] },
+        "isActive": { "type": "boolean" },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "isActive", "invitedByUid", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform defaults and branding configuration",
+      "type": "object",
+      "properties": {
+        "platform_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "logo_url": { "type": "string", "maxLength": 450000 },
+        "admin_email": { "type": "string", "maxLength": 200 },
+        "contact_phone": { "type": "string", "maxLength": 60 },
+        "contact_address": { "type": "string", "maxLength": 300 },
+        "timezone": { "type": "string", "maxLength": 80 },
+        "default_language": { "type": "string", "maxLength": 16 },
+        "serial_prefix": { "type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "default_qr_status": { "type": "string", "enum": ["active", "inactive", "draft", "assigned", "unassigned", "archived"] },
+        "default_qr_format": { "type": "string", "enum": ["4x4", "4x6", "4.72x4.72"] },
+        "qr_error_correction": { "type": "string", "enum": ["L", "M", "Q", "H"] },
+        "default_qr_size": { "type": "number" },
+        "default_template_id": { "type": "number" },
+        "print_margin_inches": { "type": "number" },
+        "export_dpi": { "type": "number" },
+        "scan_tracking_enabled": { "type": "boolean" },
+        "unique_visitor_tracking_enabled": { "type": "boolean" },
+        "analytics_retention_days": { "type": "number" },
+        "adminEmails": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform_name", "serial_prefix", "default_qr_status", "default_qr_format", "qr_error_correction", "adminEmails", "updatedAt"]
+    },
+    "QrTemplate": {
+      "title": "QrTemplate",
+      "description": "Package preset card layout and print configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 500 },
+        "plan_tier": { "type": "string", "enum": ["basic", "premium", "customize"] },
+        "price_inr": { "type": "number" },
+        "print_format": { "type": "string", "enum": ["4x4", "4x6", "4.72x4.72"] },
+        "background_image_url": { "type": "string", "maxLength": 450000 },
+        "config": { "type": "object" },
+        "is_default": { "type": "number" },
+        "is_system": { "type": "number" },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "plan_tier", "price_inr", "print_format", "config", "adminEmails", "createdAt", "updatedAt"]
+    },
+    "QrCard": {
+      "title": "QrCard",
+      "description": "Dynamic QR & NFC card admin/owner document",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "card_uuid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "batch_id": { "type": "number" },
+        "template_id": { "type": "number" },
+        "customer_id": { "type": "number" },
+        "hospitality_business_id": { "type": "number" },
+        "plan_tier": { "type": "string", "enum": ["basic", "premium", "customize"] },
+        "business_name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "card_title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "card_description": { "type": "string", "maxLength": 800 },
+        "headline": { "type": "string", "maxLength": 240 },
+        "subheadline": { "type": "string", "maxLength": 360 },
+        "landing_title": { "type": "string", "maxLength": 240 },
+        "landing_description": { "type": "string", "maxLength": 2000 },
+        "google_review_url": { "type": "string", "maxLength": 1000 },
+        "website_url": { "type": "string", "maxLength": 1000 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "whatsapp": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "logo_url": { "type": "string", "maxLength": 450000 },
+        "cover_image_url": { "type": "string", "maxLength": 450000 },
+        "upi_id": { "type": "string", "maxLength": 120 },
+        "pay_phone": { "type": "string", "maxLength": 32 },
+        "bank_account_number": { "type": "string", "maxLength": 40 },
+        "bank_ifsc_code": { "type": "string", "maxLength": 20 },
+        "upi_payee_name": { "type": "string", "maxLength": 120 },
+        "upi_amount": { "type": "string", "maxLength": 20 },
+        "upi_note": { "type": "string", "maxLength": 120 },
+        "custom_card_artwork_url": { "type": "string", "maxLength": 450000 },
+        "custom_card_config": { "type": "object" },
+        "custom_design_notes": { "type": "string", "maxLength": 1000 },
+        "print_format": { "type": "string", "enum": ["4x4", "4x6", "4.72x4.72"] },
+        "serial_id_color": { "type": "string", "maxLength": 32 },
+        "nfc_enabled": { "type": "number" },
+        "nfc_tag_uid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "inactive", "draft", "assigned", "unassigned", "archived"] },
+        "verification_status": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "is_deleted": { "type": "number" },
+        "ownerEmail": { "type": "string", "maxLength": 200 },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerBusinessName": { "type": "string", "maxLength": 180 },
+        "destinations": { "type": "array" },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "card_uuid", "serial_id", "plan_tier", "business_name", "card_title", "print_format", "status", "verification_status", "is_deleted", "destinations", "adminEmails", "createdAt", "updatedAt"]
+    },
+    "PublicCard": {
+      "title": "PublicCard",
+      "description": "Publicly readable QR/NFC landing page projection without owner/admin PII",
+      "type": "object",
+      "properties": {
+        "card_doc_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "number" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "plan_tier": { "type": "string", "enum": ["basic", "premium", "customize"] },
+        "hospitality_business_id": { "type": "number" },
+        "hospitality_slug": { "type": "string", "maxLength": 140 },
+        "hospitality_name": { "type": "string", "maxLength": 180 },
+        "hospitality_category": { "type": "string", "maxLength": 40 },
+        "hospitality_menu_title": { "type": "string", "maxLength": 200 },
+        "hospitality_opening_hours": { "type": "string", "maxLength": 160 },
+        "business_name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "card_title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "headline": { "type": "string", "maxLength": 240 },
+        "subheadline": { "type": "string", "maxLength": 360 },
+        "landing_title": { "type": "string", "maxLength": 240 },
+        "landing_description": { "type": "string", "maxLength": 2000 },
+        "google_review_url": { "type": "string", "maxLength": 1000 },
+        "website_url": { "type": "string", "maxLength": 1000 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "whatsapp": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "logo_url": { "type": "string", "maxLength": 450000 },
+        "cover_image_url": { "type": "string", "maxLength": 450000 },
+        "upi_id": { "type": "string", "maxLength": 120 },
+        "pay_phone": { "type": "string", "maxLength": 32 },
+        "bank_account_number": { "type": "string", "maxLength": 40 },
+        "bank_ifsc_code": { "type": "string", "maxLength": 20 },
+        "upi_payee_name": { "type": "string", "maxLength": 120 },
+        "upi_amount": { "type": "string", "maxLength": 20 },
+        "upi_note": { "type": "string", "maxLength": 120 },
+        "nfc_enabled": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive", "draft", "assigned", "unassigned", "archived"] },
+        "is_deleted": { "type": "number" },
+        "destinations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["card_doc_id", "id", "serial_id", "plan_tier", "business_name", "card_title", "nfc_enabled", "status", "is_deleted", "destinations", "createdAt", "updatedAt"]
+    },
+    "QrBatch": {
+      "title": "QrBatch",
+      "description": "Bulk QR card generation batch record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "batch_name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "batch_title": { "type": "string", "maxLength": 180 },
+        "business_name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "prefix": { "type": "string", "minLength": 1, "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "quantity": { "type": "number" },
+        "template_id": { "type": "number" },
+        "plan_tier": { "type": "string", "enum": ["basic", "premium", "customize"] },
+        "print_format": { "type": "string", "enum": ["4x4", "4x6", "4.72x4.72"] },
+        "nfc_enabled": { "type": "number" },
+        "created_by_email": { "type": "string", "maxLength": 200 },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "batch_name", "business_name", "prefix", "quantity", "plan_tier", "print_format", "adminEmails", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer / client contact record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "company": { "type": "string", "maxLength": 180 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "adminEmails", "createdAt", "updatedAt"]
+    },
+    "CardAssignment": {
+      "title": "CardAssignment",
+      "description": "Card-to-customer assignment audit entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "qr_card_id": { "type": "number" },
+        "customer_id": { "type": "number" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "business_name": { "type": "string", "maxLength": 180 },
+        "customer_name": { "type": "string", "maxLength": 160 },
+        "customer_email": { "type": "string", "maxLength": 200 },
+        "customer_phone": { "type": "string", "maxLength": 60 },
+        "assigned_at": { "type": "string", "maxLength": 60 },
+        "unassigned_at": { "type": "string", "maxLength": 60 },
+        "verification_status": { "type": "string", "enum": ["unverified", "pending", "verified"] },
+        "activation_status": { "type": "string", "enum": ["active", "inactive"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "qr_card_id", "customer_id", "serial_id", "verification_status", "activation_status", "adminEmails", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable admin audit trail log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "admin_email": { "type": "string", "maxLength": 200 },
+        "admin_name": { "type": "string", "maxLength": 120 },
+        "qr_card_id": { "type": "number" },
+        "action_type": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entity_type": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entity_id": { "type": "string", "maxLength": 128 },
+        "details": { "type": "object" },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action_type", "entity_type", "adminEmails", "createdAt"]
+    },
+    "ScanEvent": {
+      "title": "ScanEvent",
+      "description": "Publicly submitted immutable QR scan or NFC tap event",
+      "type": "object",
+      "properties": {
+        "qr_card_id": { "type": "number" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "business_name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "scan_source": { "type": "string", "enum": ["qr", "nfc"] },
+        "device_type": { "type": "string", "maxLength": 40 },
+        "os": { "type": "string", "maxLength": 40 },
+        "browser": { "type": "string", "maxLength": 40 },
+        "referrer": { "type": "string", "maxLength": 240 },
+        "visitor_hash": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "is_unique_visitor": { "type": "number" },
+        "scanned_at": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["qr_card_id", "serial_id", "business_name", "scan_source", "device_type", "os", "browser", "visitor_hash", "is_unique_visitor", "scanned_at", "createdAt"]
+    },
+    "ClickEvent": {
+      "title": "ClickEvent",
+      "description": "Publicly submitted immutable destination link click event",
+      "type": "object",
+      "properties": {
+        "qr_card_id": { "type": "number" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "destination_id": { "type": "number" },
+        "platform_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destination_label": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "device_type": { "type": "string", "maxLength": 40 },
+        "visitor_hash": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clicked_at": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["qr_card_id", "serial_id", "platform_name", "destination_label", "device_type", "visitor_hash", "clicked_at", "createdAt"]
+    },
+    "HospitalityBusiness": {
+      "title": "HospitalityBusiness",
+      "description": "Hotels, RestoBars, Restaurants, Bars & Lodges venue profile and menu",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["restobar", "restaurant", "hotel", "bar", "lodge"] },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "cuisine_or_specialty": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "website_url": { "type": "string", "maxLength": 1000 },
+        "google_review_url": { "type": "string", "maxLength": 1000 },
+        "instagram_url": { "type": "string", "maxLength": 1000 },
+        "opening_hours": { "type": "string", "maxLength": 160 },
+        "logo_url": { "type": "string", "maxLength": 450000 },
+        "cover_image_url": { "type": "string", "maxLength": 450000 },
+        "menu_title": { "type": "string", "maxLength": 200 },
+        "menu_subtitle": { "type": "string", "maxLength": 360 },
+        "menu_pdf_url": { "type": "string", "maxLength": 1000 },
+        "is_active": { "type": "number" },
+        "menu_items": { "type": "array" },
+        "adminEmails": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "category", "is_active", "menu_items", "adminEmails", "createdAt", "updatedAt"]
+    },
+    "PublicMenu": {
+      "title": "PublicMenu",
+      "description": "Publicly accessible virtual menu projection by venue slug",
+      "type": "object",
+      "properties": {
+        "business_doc_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "number" },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["restobar", "restaurant", "hotel", "bar", "lodge"] },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "cuisine_or_specialty": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "city": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 200 },
+        "website_url": { "type": "string", "maxLength": 1000 },
+        "google_review_url": { "type": "string", "maxLength": 1000 },
+        "instagram_url": { "type": "string", "maxLength": 1000 },
+        "opening_hours": { "type": "string", "maxLength": 160 },
+        "logo_url": { "type": "string", "maxLength": 450000 },
+        "cover_image_url": { "type": "string", "maxLength": 450000 },
+        "menu_title": { "type": "string", "maxLength": 200 },
+        "menu_subtitle": { "type": "string", "maxLength": 360 },
+        "menu_pdf_url": { "type": "string", "maxLength": 1000 },
+        "is_active": { "type": "number" },
+        "linked_card": { "type": "object" },
+        "menu_items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["business_doc_id", "id", "slug", "name", "category", "is_active", "menu_items", "createdAt", "updatedAt"]
+    },
+    "PublicCardStats": {
+      "title": "PublicCardStats",
+      "description": "Zero-PII aggregate scan and click statistics per card serial ID",
+      "type": "object",
+      "properties": {
+        "card_doc_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "number" },
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "total_scans": { "type": "number" },
+        "qr_scans_count": { "type": "number" },
+        "nfc_taps_count": { "type": "number" },
+        "unique_scans": { "type": "number" },
+        "total_clicks": { "type": "number" },
+        "last_scan_at": { "type": "string", "maxLength": 60 },
+        "daily_counts": { "type": "object" },
+        "platform_clicks": { "type": "object" },
+        "recent_scans": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["card_doc_id", "id", "serial_id", "total_scans", "qr_scans_count", "nfc_taps_count", "unique_scans", "total_clicks", "daily_counts", "platform_clicks", "recent_scans", "createdAt", "updatedAt"]
+    },
+    "PublicReviewHistory": {
+      "title": "PublicReviewHistory",
+      "description": "Zero-PII persistent log of previously generated Google review texts and fingerprints per card serial ID to prevent repeats across customers",
+      "type": "object",
+      "properties": {
+        "serial_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Z0-9_\\-]+$" },
+        "recent_reviews": { "type": "array" },
+        "fingerprints": { "type": "array" },
+        "total_issued": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["serial_id", "recent_reviews", "fingerprints", "total_issued", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Platform administrators keyed by Firebase Auth UID"
+    },
+    "/admin_invites/{emailKey}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Invited secondary administrators by email"
+    },
+    "/platform_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform defaults"
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/QrTemplate" },
+      "description": "7 Package Card Presets across Basic, Premium, and Customize"
+    },
+    "/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/QrCard" },
+      "description": "Master dynamic QR & NFC cards with owner assignment"
+    },
+    "/public_cards/{serialId}": {
+      "schema": { "$ref": "#/entities/PublicCard" },
+      "description": "Public QR/NFC landing page projection without private owner PII"
+    },
+    "/public_card_stats/{serialId}": {
+      "schema": { "$ref": "#/entities/PublicCardStats" },
+      "description": "Aggregate non-PII scan/click counters and recent scan snapshots per card"
+    },
+    "/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/QrBatch" },
+      "description": "Bulk QR generation batches"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory"
+    },
+    "/card_assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/CardAssignment" },
+      "description": "Customer card assignment history"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable admin activity audit logs"
+    },
+    "/public_scan_events/{eventId}": {
+      "schema": { "$ref": "#/entities/ScanEvent" },
+      "description": "Append-only QR scan and NFC tap events"
+    },
+    "/public_click_events/{eventId}": {
+      "schema": { "$ref": "#/entities/ClickEvent" },
+      "description": "Append-only destination link click events"
+    },
+    "/hospitality_businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/HospitalityBusiness" },
+      "description": "Hotels, RestoBars, Restaurants, Bars & Lodges venues"
+    },
+    "/public_menus/{slug}": {
+      "schema": { "$ref": "#/entities/PublicMenu" },
+      "description": "Public virtual menu projections keyed by venue slug"
+    },
+    "/public_review_history/{serialId}": {
+      "schema": { "$ref": "#/entities/PublicReviewHistory" },
+      "description": "Persistent cross-customer log of issued AI Google review drafts and fingerprints per card"
+    }
+  }
+}
